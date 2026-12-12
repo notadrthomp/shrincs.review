@@ -38,6 +38,8 @@ interface ProjectJson {
   githubAppName?: string;
   /** Issue form file for eligibility exception requests (ADR 0019). */
   exceptionTemplate?: string;
+  /** Invite link of the project's chat group (Telegram), for people to talk. Not a record: findings and reviews live on GitHub. */
+  chatUrl?: string;
 }
 
 const raw = JSON.parse(readFileSync(join(REPO_ROOT, "config", "project.json"), "utf8")) as ProjectJson;
@@ -62,3 +64,6 @@ const appName = config.githubAppName ?? "shrincs-review-login";
 export const GITHUB_APP = { name: appName, url: `https://github.com/apps/${encodeURIComponent(appName)}` };
 /** New-issue URL for the eligibility exception request form (ADR 0019). */
 export const EXCEPTION_ISSUE_URL = `${repoUrl()}/issues/new?template=${encodeURIComponent(config.exceptionTemplate ?? "eligibility-exception.yml")}`;
+
+/** The chat group's invite link, or null when none is configured or it is not an https link. */
+export const chatUrl: string | null = typeof config.chatUrl === "string" && config.chatUrl.startsWith("https://") ? config.chatUrl : null;

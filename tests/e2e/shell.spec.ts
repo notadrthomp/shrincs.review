@@ -148,7 +148,7 @@ test("every route: at most one aria-current=page, at most one back link, no tab 
   expect(problems).toEqual([]);
 });
 
-test("footer: the same six entries, then the licence line, the Atom feed and the protocol text; nothing else", async ({ page }) => {
+test("footer: the same six entries, then the licence line, the chat group, the Atom feed and the protocol text; nothing else", async ({ page }) => {
   await page.goto("/findings/FND-000001/");
   const footer = page.locator("body > footer");
   const nav = footer.locator("nav[aria-label='Footer'] a");
@@ -158,7 +158,10 @@ test("footer: the same six entries, then the licence line, the Atom feed and the
   await expect(footer).toContainText("MIT licensed");
   await expect(footer.locator("a[href='/activity.xml']")).toHaveText("Atom feed");
   await expect(footer.locator("a[href='/protocol.txt']")).toHaveText("Rules: the protocol");
-  await expect(footer.locator("a")).toHaveCount(8);
+  // The chat group (owner request 2026-12-12): an outside link to the configured invite, for people to talk.
+  await expect(footer.locator("a[data-chat-link]")).toHaveText("Discuss on Telegram");
+  await expect(footer.locator("a[data-chat-link]")).toHaveAttribute("href", /^https:\/\/t\.me\//);
+  await expect(footer.locator("a")).toHaveCount(9);
 });
 
 test("theme: one button, dark by default, switches and persists; an old 'system' choice is dark unless the OS prefers light", async ({ page, javaScriptEnabled }) => {

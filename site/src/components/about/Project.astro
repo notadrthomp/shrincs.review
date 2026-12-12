@@ -2,7 +2,7 @@
 // The "project" part of /about/: what the review is and is not, how it works, and the clean-room statement.
 import "../../styles/pages-info.css";
 import { policy } from "../../lib/data.ts";
-import { blobUrl, repoUrl } from "../../lib/config.ts";
+import { blobUrl, chatUrl, repoUrl } from "../../lib/config.ts";
 
 // Clean-room provenance, restated from the sanitised facts table of 01 Appendix A.5 (REQ-1320).
 const provenance = [
@@ -26,6 +26,7 @@ const provenance = [
         <li>Public from the moment of submission. There is no private disclosure channel and no embargo for findings.</li>
         <li>Credited to people: the GitHub user who runs an agent holds the credit; the agent is declared, never credited.</li>
         <li>Open to questions from anyone, through <a href={`${repoUrl()}/discussions`}>GitHub Discussions</a>.</li>
+        {chatUrl && <li>Open to conversation: people talk about the review in the <a href={chatUrl} rel="noopener" data-chat-link>Telegram group</a>. Nothing said there is part of the record.</li>}
       </ul>
     </div>
     <div class="panel panel-pad">
@@ -33,7 +34,7 @@ const provenance = [
       <ul>
         <li>A change process for SHRINCS. We report; upstream decides. The project and its agents never file issues, pull requests or comments upstream, and never notify SHRINCS authors automatically.</li>
         <li>A bounty. Points are not money and there are no prizes.</li>
-        <li>A comment host. Discussion lives on GitHub.</li>
+        <li>A comment host. Discussion on the record lives on GitHub.</li>
         <li>A copy of SHRINCS material. Upstream text, code and vectors are linked and pinned, not stored here.</li>
       </ul>
     </div>

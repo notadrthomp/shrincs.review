@@ -9,5 +9,6 @@
   "minisignPubkey": "RWTmg4hI1YGU61INNVeTddrJw4xkY7NXezQqohluZhCKppkdgSXlOmbX",
   "minisignKeyId": "EB9481D5488883E6",
   "githubAppName": "shrincs-review-login",
-  "exceptionTemplate": "eligibility-exception.yml"
+  "exceptionTemplate": "eligibility-exception.yml",
+  "chatUrl": "https://t.me/+y-ttR2uWBbpmZGFh"
 }

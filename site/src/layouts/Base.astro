@@ -13,7 +13,7 @@ import sans400 from "@fontsource/ibm-plex-sans/files/ibm-plex-sans-latin-400-nor
 import sans600 from "@fontsource/ibm-plex-sans/files/ibm-plex-sans-latin-600-normal.woff2?url";
 import mono400 from "@fontsource/ibm-plex-mono/files/ibm-plex-mono-latin-400-normal.woff2?url";
 import BackLink from "../components/BackLink.astro";
-import { config } from "../lib/config.ts";
+import { chatUrl, config } from "../lib/config.ts";
 import { NAV, currentFor } from "../lib/nav.ts";
 
 interface Props {
@@ -103,6 +103,7 @@ const ogImageAlt = "shrincs.review: Open security review of SHRINCS";
         </nav>
         <ul class="footer-meta">
           <li>MIT licensed. A free, non-commercial public-good resource; editorially independent.</li>
+          {chatUrl && <li><a href={chatUrl} rel="noopener" data-chat-link>Discuss on Telegram</a></li>}
           <li><a href="/activity.xml">Atom feed</a></li>
           <li><a href="/protocol.txt">Rules: the protocol</a></li>
         </ul>
