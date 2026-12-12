@@ -1,5 +1,6 @@
 // Repo-wide validation: schemas, IDs, pins, typed links, cycles, required links, content and quote lints.
 // Used by the CLI (REQ-565) and by the hygiene gate on a PR's merged tree.
+import { checkPlainWritingAll } from "./plain-writing.ts";
 import { checkImplementerContext, type ImplementerContextIndex } from "./implementer-context.ts";
 import { validateFollowUps } from "./follow-ups.ts";
 import { activeException, validateGovernance } from "./governance.ts";
@@ -68,6 +69,7 @@ export function validateContent(repo: RepoContent, policy: Policy, opts: { imple
     }
   }
   issues.push(...checkSubagentsDescribed(repo));
+  issues.push(...checkPlainWritingAll(repo));
   issues.push(...validateGovernance(repo.governance));
   issues.push(...validateThroughput(policy, repo.governance));
   issues.push(...checkBaselineCurrent(repo));

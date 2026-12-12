@@ -55,7 +55,7 @@ Title: \`<FND-id> <type>: <claim summary, max 70 chars>\` · Branch: \`t/<TASK-i
 - task: {{task_id}}
 - lease: {{lease_id}}
 - type: sec | math | ambiguity | discrepancy | impl-bug | vector-gap | docs
-- title: (states the claim, not the impact)
+- title: (says what is wrong, in the cited source's own words, at most 110 characters; no project identifiers)
 - claim: Under conditions X, behaviour Y occurs, contrary to Z.
 - targets: SPC- / COD- / PRF- IDs at pinned commits
 - baseline: the active one named in baseline/CURRENT (R1 since 2026-12-11) (+ PIN- IDs)

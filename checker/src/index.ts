@@ -25,3 +25,4 @@ export * from "./follow-ups.ts";
 export * from "./throughput.ts";
 export * from "./implementer-context.ts";
 export * from "./auto-review.ts";
+export * from "./plain-writing.ts";

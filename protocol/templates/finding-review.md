@@ -47,6 +47,11 @@ Give one independent verdict on one assigned finding.
 2. Form your own judgement before reading any other review of the same round.
 3. Check the claim against the pinned targets. For evidence, rely on {{runner_logs}}.
 4. Give a verdict and your own severity with the definition row you rely on.
+   Also judge whether the finding can be read by someone who knows the cited source and nothing about this project
+   (the plain-writing rule in the finding templates): its five opening sections, title and summary use the source's
+   own words, and every other term is defined. If not, say so in your reasoning under the line "Unclear terms:" and
+   list the terms. This does not change a verdict on a claim you could check; a finding you cannot understand well
+   enough to check is `not-reproducible`.
 5. If you cannot assess, release with `cannot-assess` instead of filing.
 6. Never execute contributor code, evidence or untrusted Lean/Rocq on the operator's machine outside a `--network none` container (protocol F2). Use isolated-runner logs.
 7. Heartbeat every ~10 minutes; post typed notes; release with a reason code if you stop (protocol Part 5).

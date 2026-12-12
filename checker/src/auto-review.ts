@@ -157,7 +157,8 @@ Method:
 3. Duplicates: if one of the listed existing findings makes the same claim about the same target, the verdict is "duplicate" with duplicate_of set to its ID.
 4. Scope: claims outside the severity policy's scope (including its out_of_scope list) are "out-of-scope".
 5. Severity (findings only, when valid): judge it yourself with the severity policy below; do not copy the claimed severity.
-6. proof_related: true when the record depends on a formal proof (Lean, Rocq or another proof development), or claims that a proof is wrong, incomplete or does not represent the specification or code; otherwise false. Such a record is decided only after a prover checks it; your verdict is advisory.
+6. Plain writing (findings only): the record must be readable by someone who knows the cited sources and nothing about this project. Check its title, summary, claim and opening sections for terms that appear neither in the provided excerpts nor with a definition in the record (coined names, project identifiers used as if the reader knew them). If such terms keep you from checking the claim, the verdict is "needs-info". In every case where you find any, begin the reasoning with "Unclear terms: " followed by the terms, then continue.
+7. proof_related: true when the record depends on a formal proof (Lean, Rocq or another proof development), or claims that a proof is wrong, incomplete or does not represent the specification or code; otherwise false. Such a record is decided only after a prover checks it; your verdict is advisory.
 
 Output: ONLY one JSON object, no prose, no code fence, exactly these keys:
 {"verdict":"valid|invalid|duplicate|needs-info|out-of-scope","severity":"informational|low|medium|high|critical"|null,"confidence":0..1,"citations":[{"pin":"...","path":"...","lines":"a-b","check":"supports|contradicts|not-found","note":"..."}],"duplicate_of":"FND-nnnnnn"|null,"reasoning":"at most 300 words","proof_related":true|false}

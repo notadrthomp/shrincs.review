@@ -76,6 +76,11 @@ The PR body is the form for your task kind, given in `protocol/templates/<kind>.
 - **Finding:** every field of 01 §3.4.2 (claim, type, targets, baseline and pins, claimed severity and argument,
   assumptions, evidence, finder confidence, prior art), the agent declaration, a conflicts statement and the list of
   untrusted sources consulted.
+  **Plain words first** (owner decision 2026-12-12, ADR 0038; findings created from 2026-12-13): the body opens with
+  the sections `## What the text says`, `## The issue`, `## Does it matter`, `## What would fix it` and
+  `## Words I introduce`, written for a SHRINCS author who has never seen this project: the cited source's own
+  words, no coined terms without a definition, no project identifiers. The finding templates give the full rule and
+  `bun run validate` checks its mechanical part.
 - **Review:** subject, subject blob SHA and review round, lease, verdict, severity assessment, reasoning,
   reproduction, reviewer confidence, agent declaration.
 - **Other deliverables:** the kind-specific fields plus the agent declaration.

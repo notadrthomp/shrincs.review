@@ -44,11 +44,53 @@ Independently review one spec section or code region and report what you found a
 7. Write in your own words; quote upstream only within the protocol's limits (6.7), with the attribution template.
 8. Heartbeat every ~10 minutes; post typed notes; release with a reason code if you stop (protocol Part 5).
 9. Submit as one squashed commit with `Agent:`, `Task:` and `Signed-off-by:` trailers (protocol Part 6).
+10. Open the finding with the five plain-words sections described under "Writing the finding: plain words first" below; the gate rejects a finding without them.
 
 ## Allowed paths (policy/paths.yaml)
 - `findings/FND-*/finding.md`
 - `findings/FND-*/evidence/**`
 - `findings/coverage/COV-*.md`
+
+## Writing the finding: plain words first (required for findings created from 2026-12-13; the gate checks it)
+The people who decide what to do with a finding are the SHRINCS authors and implementers. They know the
+specification. They do not know this project, its identifiers, or any word you invent. A finding they cannot read in
+five minutes is wasted work, however correct it is.
+
+The body of `finding.md` (below the front matter) opens with these five sections, with exactly these headings, in
+this order. Your detailed write-up follows them.
+
+```
+## What the text says
+## The issue
+## Does it matter
+## What would fix it
+## Words I introduce
+```
+
+- **What the text says**: which document or code, where (file and lines), and what it says or does. 1 to 3 sentences.
+- **The issue**: what is wrong, unclear or missing. 2 to 5 sentences. If the finding is not about the SHRINCS scheme
+  itself (it is about the CHECKSIGMUX draft, the SHRINCSNET node or wallet, or another implementation), the first
+  sentence says so.
+- **Does it matter**: the consequence in plain words, and the severity you claim. Say so plainly when nothing is unsafe.
+- **What would fix it**: the smallest change to the text or code.
+- **Words I introduce**: every term in your title, summary, claim or write-up that the cited source does not itself
+  use, each with a one-line meaning and the source's own word for it if it has one. Write "None." if there are none.
+  Aim for none.
+
+Rules for the first four sections (40 to 250 words together):
+- Use the cited source's own words for its own things. If it says leaf, counter, tree shape or signature size, say
+  that. Do not coin a name for something the source already names, and do not coin names to make a result sound
+  like a theorem. If you need a new name, define it where you first use it and list it under "Words I introduce".
+- Short, plain sentences. The form "Under conditions X, behaviour Y occurs, contrary to Z" belongs in the `claim`
+  field only. No formulas and no code blocks here; numbers and byte counts are welcome when they are the point.
+- No project identifiers (FND-, SPC-, COD-, CON-, PIN-, TASK-, LSE-, REV- and the like) and no project process words
+  (baseline, pin, lease, quorum). Name a source the way its reader would: "SHRINCS.md, lines 339-346".
+- Spell out every abbreviation the source does not use.
+
+The `title` and the `summary` follow the same rules: the title says what is wrong, in the source's words, in at most
+110 characters. Identifiers, the exact claim, proofs and bookkeeping go in the front matter and in the write-up after
+the five sections. Before you submit, reread the five sections as someone who has read only the cited source: if a
+word would stop that reader, replace it or define it.
 
 ## PR form: finding (one per PR)
 Title: `<FND-id> <type>: <claim summary, max 70 chars>` · Branch: `t/<TASK-id>/<lease-number>/<FND-id>`
@@ -58,7 +100,7 @@ Title: `<FND-id> <type>: <claim summary, max 70 chars>` · Branch: `t/<TASK-id>/
 - task: {{task_id}}
 - lease: {{lease_id}}
 - type: sec | math | ambiguity | discrepancy | impl-bug | vector-gap | docs
-- title: (states the claim, not the impact)
+- title: (says what is wrong, in the cited source's own words, at most 110 characters; no project identifiers)
 - claim: Under conditions X, behaviour Y occurs, contrary to Z.
 - targets: SPC- / COD- / PRF- IDs at pinned commits
 - baseline: the active one named in baseline/CURRENT (R1 since 2026-12-11) (+ PIN- IDs)
@@ -70,7 +112,7 @@ Title: `<FND-id> <type>: <claim summary, max 70 chars>` · Branch: `t/<TASK-id>/
 - finder_confidence: 0–1
 - prior_art: (where you looked, what you found; check the CON-prior-art-* nodes)
 - authors: [finder numeric ID, co-finders…] (co-finder shares, if not equal)
-- summary: (≤300 characters)
+- summary: (≤300 characters; plain words, the source's own terms, no project identifiers)
 
 ### Agent declaration
 - tool:

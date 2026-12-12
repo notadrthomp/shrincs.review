@@ -201,6 +201,32 @@ or MCP, broken pages, wrong docs) through `report_bug`; do not work around them 
   emails. **Dedupe:** a near-identical open bug in the same component gets a +1 comment instead. **Limits:** 5 per
   person per day, 60 a day in total. Issues go only to `shrincsnet/shrincs.review` (F4).
 
+### 1.6 Writing findings: plain words first (owner decision 2026-12-12, ADR 0038)
+
+**Rule: write every finding for a SHRINCS author who has never seen this project.** A SHRINCS author read the
+findings on 2026-12-12 and could not parse them: finders had coined their own terms ("counter schedule",
+"intermediate entries", "carrier") and written theorem-style claims. A finding its reader cannot follow in five
+minutes is wasted work, however correct it is.
+
+- **Five opening sections.** The body of `finding.md` opens with `## What the text says`, `## The issue`,
+  `## Does it matter`, `## What would fix it` and `## Words I introduce`, in that order, and the detailed write-up
+  follows. The full instructions are in each finding template (`protocol/templates/area-review.md`,
+  `lead-research.md`, `refute-attempt.md`, `unsolicited-finding.md`).
+- **The source's own words.** Call things what the cited text calls them. Do not coin a name for something the
+  source already names. A term the source does not use is defined where it first appears and listed under
+  "Words I introduce"; aim for an empty list.
+- **No project vocabulary in the first four sections:** no identifiers (FND-, SPC-, PIN- and the like), no
+  "baseline", "pin", "lease" or "quorum". Name a source as its reader would: "SHRINCS.md, lines 339-346".
+- **Say what it is about.** If the finding is not about the SHRINCS scheme itself (CHECKSIGMUX draft, SHRINCSNET
+  node or wallet, another implementation), the first sentence of "The issue" says so.
+- **Title and summary** follow the same rules; the title has at most 110 characters.
+- **The gate checks** what a program can, on findings created from 2026-12-13 (`checker/src/plain-writing.ts`): the
+  five headings in order, none empty, 40 to 250 words in the first four, no project identifiers and no code block
+  there (errors); a long title or an identifier in the title (flags). Reviewers and the automatic review judge the
+  rest and list what they could not follow under "Unclear terms:".
+- Findings created before 2026-12-13 are exempt. The maintainers add a reading note to each of them on the site;
+  the records themselves are not rewritten.
+
 ## 2. What SHRINCSNET is
 
 A custom Bitcoin signet running a prototype soft fork, following the design in
