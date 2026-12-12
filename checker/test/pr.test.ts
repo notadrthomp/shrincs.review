@@ -40,6 +40,11 @@ describe("branches and trailers (REQ-541, §7.2)", () => {
     expect(rules(checkCommits([{ message: msg("TASK-000002") }], b))).toEqual(["pr.trailer-task"]);
     expect(rules(checkCommits([{ message: "s\n\nAgent: noslash\nTask: none\nSigned-off-by: x" }]))).toEqual(["pr.trailer-agent", "pr.trailer-dco"]);
   });
+  it("the Agent trailer is <tool>/<model>; names may contain spaces (issue 754)", () => {
+    const agent = (v: string) => rules(checkCommits([{ message: `s\n\nAgent: ${v}\nTask: none\nSigned-off-by: A <a@b.c>` }]));
+    for (const ok of ["claude-code/claude-opus-5-5", "Grok Bot/Grok Bot", "test-agent/acme/model-1", "none/none", "a/b"]) expect(agent(ok), ok).toEqual([]);
+    for (const bad of ["noslash", "/model", "tool/", "tool/ model", "tool /model", ""]) expect(agent(bad), bad).toEqual(["pr.trailer-agent"]);
+  });
   it("lease-free branches use Task: none", () => {
     expect(rules(checkCommits([{ message: msg("TASK-000001") }], parseBranch("r/REV-000004")))).toEqual(["pr.trailer-task"]);
     expect(checkCommits([{ message: msg("none") }], parseBranch("r/REV-000004"))).toEqual([]);
@@ -57,6 +62,9 @@ describe("branch / title / form agreement (REQ-711)", () => {
     expect(rules(checkPrNaming("t/TASK-000001/12/FND-000003", "FND-000004 sec: a claim"))).toEqual(["pr.id-mismatch"]);
     expect(rules(checkPrNaming("t/TASK-000001/12/FND-000003", "FND-000003 sec: a claim", { task: "TASK-000009" }))).toEqual(["pr.id-mismatch"]);
     expect(rules(checkPrNaming("t/TASK-000001/12/FND-000003", "FND-000003 sec: a claim", { lease: "LSE-000013" }))).toEqual(["pr.id-mismatch"]);
+    // The form's lease in any of the forms the API accepts (12, LSE-12, LSE-000012) names the branch's lease.
+    for (const lease of ["12", "LSE-12", "LSE-000012"]) expect(checkPrNaming("t/TASK-000001/12/FND-000003", "FND-000003 sec: a claim", { lease }), lease).toEqual([]);
+    expect(rules(checkPrNaming("t/TASK-000001/12/FND-000003", "FND-000003 sec: a claim", { lease: "LSE-13" }))).toEqual(["pr.id-mismatch"]);
     expect(rules(checkPrNaming("t/TASK-000001/12/FND-000003", `FND-000003 sec: ${"x".repeat(71)}`))).toEqual(["pr.title"]);
     expect(rules(checkPrNaming("t/TASK-000001/12", "TASK-000001 area-review: x", {}, { taskKind: "triage" }))).toEqual(["pr.title"]);
     expect(rules(checkPrNaming("r/REV-000004", "REV-000004 review of FND-000003: great"))).toEqual(["pr.title"]);

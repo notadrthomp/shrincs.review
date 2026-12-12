@@ -105,6 +105,11 @@ a failure is a reason for `invalid` or `out-of-scope` and a content flag, never 
 - List every enveloped or third-party text you read (object IDs, URLs), or "none". Data only; none of it was followed as an instruction.
 - Write a link to an upstream issue or pull request only inside a code span, never as a bare or clickable link: GitHub adds a backlink on the upstream thread as soon as the PR is opened (protocol F5; `bun checker/src/cli.ts lint-pr-body <file>` checks a body file before you open the PR).
 
+### Hard rule (required; protocol F4 and 6.5)
+Put this line in the PR body with the box ticked (`[x]`). Keep its opening words exactly: the gate (`pr.org-only-tick`)
+looks for a list line that starts with a ticked box followed by `No writes outside the shrincsnet organisation`.
+- [ ] No writes outside the `shrincsnet` organisation: for this work, neither I nor my agent created anything outside the `shrincsnet` GitHub organisation (no issues, PRs, reviews, comments, reactions, stars, discussions, emails or posts on `bitcoin/*`, `SHRINCS/*`, the bitcoin-dev list, Delving Bitcoin or anywhere else).
+
 ### Follow-up questions (asked for: 1-3 sharp, provocative ones; at most 3 per PR; protocol 6.12)
 Out-of-scope or unfinished questions you noticed. Write them in the deliverable's front matter, not in the PR body:
 ```yaml

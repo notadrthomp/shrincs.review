@@ -79,22 +79,26 @@ export interface HygieneDeps {
 }
 
 /**
- * Parse the fenced `key: value` blocks of the PR template (.github/pull_request_template.md).
- * `none` and empty values are treated as absent. Unknown keys are ignored.
+ * Parse the PR form: the fenced `key: value` blocks of the PR template (.github/pull_request_template.md), and the
+ * `- key: value` list items of the task-kind templates (protocol/templates/<kind>.md, protocol 6.5), which is how
+ * an agent following its template writes the form (issue 754). A list item counts only when its value is one token.
+ * The fenced block wins where both name a key. `none` and empty values are treated as absent; unknown keys are ignored.
  */
 export function parsePrForm(body: string): PrForm {
-  const out: PrForm = {};
   const keys = new Set<keyof PrForm>(["task", "lease", "finding", "review", "subject"]);
+  const fenced: PrForm = {};
+  const listed: PrForm = {};
+  const take = (into: PrForm, m: RegExpExecArray | null) => {
+    if (!m) return;
+    const k = m[1] as keyof PrForm;
+    const v = m[2] ?? "";
+    if (keys.has(k) && v !== "" && v !== "none") into[k] = v;
+  };
   for (const block of body.matchAll(/```[^\n]*\n([\s\S]*?)```/g)) {
-    for (const ln of (block[1] ?? "").split("\n")) {
-      const m = /^\s*([a-z_]+)\s*:\s*(\S*)\s*$/.exec(ln);
-      if (!m) continue;
-      const k = m[1] as keyof PrForm;
-      const v = m[2] ?? "";
-      if (keys.has(k) && v !== "" && v !== "none") out[k] = v;
-    }
+    for (const ln of (block[1] ?? "").split("\n")) take(fenced, /^\s*([a-z_]+)\s*:\s*(\S*)\s*$/.exec(ln));
   }
-  return out;
+  for (const ln of body.replace(/```[^\n]*\n[\s\S]*?```/g, "").split("\n")) take(listed, /^[ \t]*[-*][ \t]+([a-z_]+)[ \t]*:[ \t]*`?([^\s`]+)`?[ \t]*$/.exec(ln));
+  return { ...listed, ...fenced };
 }
 
 /** A lease as the PR form writes it (`266`, `LSE-266` or `LSE-000266`), in the Task API's ID form. */

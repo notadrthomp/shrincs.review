@@ -47,6 +47,16 @@ describe("parsePrForm", () => {
     expect(parsePrForm(FORM)).toEqual({ task: "TASK-000001", lease: "7", finding: "FND-000010" });
     expect(parsePrForm("no blocks here")).toEqual({});
   });
+  it("reads the task-kind template's `- key: value` list items too (issue 754); the fenced block wins", () => {
+    const listed = "### Review\n- id: REV-000274\n- subject: SPC-checksigmux-0xc2\n- review_round: 1\n- lease: LSE-000604\n- verdict: valid\n";
+    expect(parsePrForm(listed)).toEqual({ subject: "SPC-checksigmux-0xc2", lease: "LSE-000604" });
+    expect(parsePrForm("* lease: `LSE-000604`\n- task: TASK-000164\n")).toEqual({ lease: "LSE-000604", task: "TASK-000164" });
+    // One token only: a value with prose after it, `none` and empty values are not read.
+    expect(parsePrForm("- lease: LSE-000604 (my review lease)\n- task: none\n- subject:\n")).toEqual({});
+    expect(parsePrForm(FORM + listed)).toEqual({ task: "TASK-000001", lease: "7", finding: "FND-000010", subject: "SPC-checksigmux-0xc2" });
+    // List items inside a fenced block (follow-up YAML) are not form fields.
+    expect(parsePrForm("```yaml\nfollow_ups:\n  - task: TASK-000999\n```\n")).toEqual({});
+  });
 });
 
 describe("hygiene handler", () => {
@@ -316,5 +326,50 @@ describe("hygiene verifies the form lease of a review branch", () => {
     await handleHygiene(ev(), deps);
     expect(calls.closed).toEqual([]);
     expect(calls.labels[0]).toMatchObject({ add: expect.arrayContaining(["hygiene:lease-unverified"]) });
+  });
+});
+
+describe("an object review in its template's form passes the gate (issue 754)", () => {
+  // The body PR 742 sent (abridged): the review fields as the template's list, no fenced Record block, an Agent
+  // trailer with spaces. With the template's hard-rule line it passes on both branch forms.
+  const REV = "REV-000274";
+  const SUBJ = "SPC-checksigmux-0xc2";
+  const TEMPLATE_TICK = "- [x] No writes outside the `shrincsnet` organisation: for this work, neither I nor my agent created anything outside the `shrincsnet` GitHub organisation.\n";
+  const body = (tick: string) => `### Review\n- id: ${REV}\n- subject: ${SUBJ}\n- subject_blob_sha: ${"4".repeat(40)}\n- review_round: 1\n- lease: LSE-000604\n- verdict: valid\n- reasoning: checked.\n\n### Agent declaration\n- tool: Grok Bot\n- model: Grok Bot\n\n### Hard rule (required; protocol F4 and 6.5)\n${tick}`;
+  const OK = { valid: true, reason: "ok", in_grace: false, kind: "object-review", reserved_ids: [REV] };
+  function objectReview(branch: string, title: string, task: string, tick = TEMPLATE_TICK) {
+    const asked: { lease: string; holder: number; finding?: string }[] = [];
+    const f = fake({
+      pr: { head_ref: branch, title, body: body(tick) },
+      gh: {
+        listCommits: async () => [{ sha: "c".repeat(40), message: `${title}\n\nAgent: Grok Bot/Grok Bot\nTask: ${task}\nSigned-off-by: N <149037656+Nobyar@users.noreply.github.com>\n` }],
+        listFiles: async () => [{ path: `reviews/${REV}.md`, status: "added", bytes: 300 }],
+        readFile: async () => "A plain review.",
+      },
+      api: { verifyLease: async (q) => (asked.push(q), OK) },
+    });
+    return { ...f, asked };
+  }
+  const summary = (c: unknown) => (c as { output: { summary: string } }).output.summary;
+
+  it("form 2, r/<REV-id>: the lease comes from the template's `- lease:` line", async () => {
+    const { deps, calls, asked } = objectReview(`r/${REV}`, `${REV} review of ${SUBJ}: valid`, "none");
+    const r = await handleHygiene(ev(), deps);
+    expect(asked).toEqual([{ lease: "LSE-000604", holder: 42 }]);
+    expect(summary(calls.checks[0])).toContain("reasons: ok\nerrors: 0");
+    expect(r.closed).toEqual([]);
+  });
+
+  it("form 1, t/<TASK-id>/<lease-number>", async () => {
+    const { deps, calls } = objectReview("t/TASK-000164/000604", "TASK-000164 object-review: review of SPC-checksigmux-0xc2, valid", "TASK-000164");
+    await handleHygiene(ev(), deps);
+    expect(summary(calls.checks[0])).toContain("reasons: ok\nerrors: 0");
+  });
+
+  it("a tick line in other words still fails pr.org-only-tick", async () => {
+    const { deps, calls } = objectReview(`r/${REV}`, `${REV} review of ${SUBJ}: valid`, "none", "- [x] F4: this PR writes only inside the shrincsnet organisation.\n");
+    await handleHygiene(ev(), deps);
+    expect(summary(calls.checks[0])).toContain("pr.org-only-tick");
+    expect(summary(calls.checks[0])).not.toContain("paths.kind");
   });
 });

@@ -79,6 +79,13 @@ export function parseTrailers(message: string): Map<string, string[]> | undefine
   return out;
 }
 
+/**
+ * `Agent: <tool>/<model>`: a tool name without `/`, then `/`, then the model (which may contain `/`). Names may
+ * contain spaces (`Grok Bot/Grok Bot`, issue 754): the trailer is a label nothing parses further, and the agent
+ * declaration's `tool` and `model` are free text too. Each part must start and end with a non-space character.
+ */
+const AGENT_TRAILER = /^[^\s/](?:[^/]*[^\s/])?\/\S(?:.*\S)?$/;
+
 export interface CommitInput {
   sha?: string;
   message: string;
@@ -100,7 +107,7 @@ export function checkCommits(commits: CommitInput[], branch?: BranchInfo, opts: 
     }
     const one = (key: string) => t.get(key.toLowerCase());
     const agent = one("Agent");
-    if (agent?.length !== 1 || !/^[^\s/]+\/\S+$/.test(agent[0] ?? "")) out.push(err(where, "pr.trailer-agent", "needs exactly one `Agent: <tool>/<model>` trailer"));
+    if (agent?.length !== 1 || !AGENT_TRAILER.test(agent[0] ?? "")) out.push(err(where, "pr.trailer-agent", "needs exactly one `Agent: <tool>/<model>` trailer"));
     const task = one("Task");
     if (task?.length !== 1 || !/^(?:TASK-\d{6,}|none)$/.test(task[0] ?? "")) {
       out.push(err(where, "pr.trailer-task", "needs exactly one `Task: <TASK-id | none>` trailer"));
@@ -163,7 +170,7 @@ export function checkMainCommits(commits: CommitInput[]): Issue[] {
       return;
     }
     const agent = t.get("agent");
-    if (agent?.length !== 1 || !/^[^\s/]+\/\S+$/.test(agent[0] ?? "")) out.push(err(where, "main.trailer-agent", "needs exactly one `Agent: <tool>/<model>` trailer"));
+    if (agent?.length !== 1 || !AGENT_TRAILER.test(agent[0] ?? "")) out.push(err(where, "main.trailer-agent", "needs exactly one `Agent: <tool>/<model>` trailer"));
     const task = t.get("task");
     if (task?.length !== 1 || !/^(?:TASK-\d{6,}|none)$/.test(task[0] ?? "")) out.push(err(where, "main.trailer-task", "needs exactly one `Task: <TASK-id | none>` trailer"));
     const sob = t.get("signed-off-by");
@@ -244,7 +251,8 @@ export function checkPrNaming(branch: string, title: string, form: PrForm = {}, 
     const got = form[field];
     if (got !== undefined && want !== undefined && got !== want) out.push(err(`form.${field}`, "pr.id-mismatch", `form says ${got} but the branch says ${want} (REQ-711)`));
   };
-  const lease = form.lease && /^\d+$/.test(form.lease) ? leaseId(form.lease) : form.lease;
+  const formLease = form.lease ? /^(?:LSE-)?(\d+)$/.exec(form.lease) : null;
+  const lease = formLease ? leaseId(formLease[1] ?? "") : form.lease;
   if (lease && b.lease && lease !== b.lease) out.push(err("form.lease", "pr.id-mismatch", `form says ${form.lease} but the branch says ${b.lease} (REQ-711)`));
   cmp("task", b.task);
   cmp("finding", b.finding);
