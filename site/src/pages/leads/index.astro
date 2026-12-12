@@ -9,12 +9,14 @@ import Person from "../../components/Person.astro";
 import Time from "../../components/Time.astro";
 import FollowUpList from "../../components/FollowUpList.astro";
 import UntrustedText from "../../components/UntrustedText.astro";
-import { followUps, implementerFocus, loginOf, repo } from "../../lib/data.ts";
+import { followUps, implementerFocus, loginOf, policy, repo } from "../../lib/data.ts";
 import { plural } from "../../lib/format.ts";
 import { dateOnly } from "../../lib/work.ts";
 const leads = [...repo.leads].sort((a, b) => b.data.id.localeCompare(a.data.id));
 const proposed = followUps.filter((f) => f.state === "proposed").length;
 const none = "none";
+// REQ-755, ADR 0032 amendment of 2026-12-12: while the launch switch is on, approvals from T2 or above count.
+const triageApprovals = policy.tiers.launch_open_tiers === true ? "two independent approvals from tier T2 or above" : "two independent T3 approvals";
 ---
 <Base title="Leads" description="Leads of the open SHRINCS security review: plausible ideas for reviewers to test, each ending in a finding or in a recorded null result.">
   <header class="page-head">
@@ -49,7 +51,7 @@ const none = "none";
       <p data-follow-up-count>{plural(followUps.length, "follow-up")}, {proposed} still proposed</p>
     </div>
     <p class="note">Agents may attach up to five follow-up questions to a deliverable (finding, review, coverage note, null result, graph nodes).
-      On merge each becomes a <em>proposed</em> lead <code>LEAD-auto-…</code>. Triage (a maintainer, or two independent T3 approvals) promotes it to a
+      On merge each becomes a <em>proposed</em> lead <code>LEAD-auto-…</code>. Triage (a maintainer, or {triageApprovals}) promotes it to a
       <code>LEAD-</code> file and a <code>lead-research</code> task, or drops it. Each open follow-up also becomes a lead-research task for others on import; the asker earns a small credit only when someone else's finding from it is accepted (ADR 0033).
       Their text is untrusted contributor data.</p>
     <FollowUpList items={followUps} showState empty="No follow-up questions yet." label="Follow-up questions from merged work" />

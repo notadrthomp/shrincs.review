@@ -5,6 +5,7 @@ import { join, relative } from "node:path";
 import { gzipSync } from "node:zlib";
 import { describe, expect, it, vi } from "vitest";
 import { verifyInternal } from "../../../checker/src/internal-hmac.ts";
+import { loadPolicy } from "../../../checker/src/policy.ts";
 import { StaticTokenSource } from "../lib/broker-client.ts";
 import { FakeInvoker, MemoryObjectStore, StaticSecrets, fakeFetch, jsonResponse, type FakeRequest } from "../lib/fakes.ts";
 import { extractTarGz, safeRelative, TarLimitError } from "../lib/tar.ts";
@@ -91,6 +92,8 @@ function walk(dir: string): string[] {
 }
 
 interface HeadOpts {
+  /** The author's open PRs in the issues listing (PR 5 is the one that carries `hygiene:open-pr-limit`). */
+  openPrs?: number[];
   /** The PR's files listing (default: the one finding file). */
   files?: Record<string, unknown>[];
   /** Extra tarball entries, named relative to the repository root. */
@@ -159,6 +162,10 @@ function github(opts: HeadOpts = {}) {
       return jsonResponse({});
     }
     if (r.url.pathname === "/search/issues") return jsonResponse({ total_count: 1 });
+    if (p === "/issues" && r.method === "GET" && opts.openPrs) {
+      const waiting = r.url.searchParams.get("labels") === "hygiene:open-pr-limit";
+      return jsonResponse([{ number: 2 }, ...opts.openPrs.filter((n) => !waiting || n === 5).map((n) => ({ number: n, pull_request: {} }))]);
+    }
     return undefined;
   };
   return { route, checks, labels, closed };
@@ -846,6 +853,31 @@ describe("hygiene main", () => {
     expect((r as HygieneResult).closed).toEqual([5]);
     expect(s.gh.closed).toEqual([5]);
     expect(s.api.events).toEqual([]);
+  });
+
+  it("after a merged PR, runs the gate again for the author's PR that waits on the open-PR limit, counting from the issues listing", async () => {
+    const closedEvent = { ...prEvent("pull_request.closed"), pr: { ...prEvent().pr!, number: 3, state: "closed", merged: true } };
+    const limit = loadPolicy(ROOT).tiers.tiers.T1!.open_prs;
+    // Still over the limit: the waiting PR fails again, keeps its label and stays open.
+    const over = setup(true, { openPrs: [5, ...Array.from({ length: limit }, (_, i) => 20 + i)] });
+    expect(await over.h(closedEvent)).toEqual({ evaluated: [5], closed: [], intake: [] });
+    expect(over.gh.checks).toEqual([expect.objectContaining({ head_sha: HEAD, conclusion: "failure", external_id: "pr:5" })]);
+    expect((over.gh.checks[0] as { output: { summary: string } }).output.summary).toContain(`note: limit-open-prs: the author has ${limit + 1} open pull requests and the limit is ${limit}.`);
+    expect(over.gh.labels).toContainEqual({ add: ["hygiene:open-pr-limit"] });
+    expect(over.gh.closed).toEqual([]);
+    // Back under the limit: it passes. No close, no intake, and the search index is not asked.
+    const under = setup(true, { openPrs: [5, 20] });
+    expect(await under.h(closedEvent)).toEqual({ evaluated: [5], closed: [], intake: [] });
+    expect(under.gh.checks).toEqual([expect.objectContaining({ head_sha: HEAD, conclusion: "success", external_id: "pr:5" })]);
+    expect(under.gh.closed).toEqual([]);
+    expect(under.api.events).toEqual([]);
+    const issueQueries = under.f.requests.filter((r) => r.url.pathname === `/repos/${REPO}/issues`).map((r) => [r.url.searchParams.get("creator"), r.url.searchParams.get("labels")]);
+    expect(issueQueries).toEqual([["alice", "hygiene:open-pr-limit"], ["alice", null]]);
+    expect(under.f.requests.some((r) => r.url.pathname === "/search/issues")).toBe(false);
+    // Nothing waits: one listing call and nothing else is evaluated.
+    const none = setup(true, { openPrs: [20] });
+    expect(await none.h(closedEvent)).toEqual({ evaluated: [], closed: [], intake: [] });
+    expect(none.gh.checks).toEqual([]);
   });
 
   it("ignores events for other repositories and acknowledges SQS batches", async () => {

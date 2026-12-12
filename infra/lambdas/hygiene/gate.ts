@@ -55,10 +55,19 @@ export interface GateDecision {
   issues: { path: string; rule: string }[]; // structured only: no messages derived from PR text
   labels: { add: string[]; remove: string[] };
   close: ReasonCode | null;
+  /** Fixed-format lines for the check-run output, built from numbers and reason codes only (REQ-577). */
+  notes: string[];
   /** Present for finding PRs that pass `submission-gate` (REQ-1211): the handler posts it to `/internal/events`. */
   intake: { finding_id: string; pr: number; head_sha: string; author_id: number } | null;
   summary: { status: string; reasons: ReasonCode[]; error_count: number; flag_count: number; head_sha: string };
 }
+
+/** Marks a PR that waits for its author to be back under the open-PR limit; it is checked again when one of the author's PRs closes. */
+export const OPEN_PR_LIMIT_LABEL = "hygiene:open-pr-limit";
+
+/** Tiers whose approval counts towards the two peer approvals on tasks/, leads/ and baseline/ (REQ-755). */
+const APPROVER_TIERS: ReadonlySet<Tier> = new Set<Tier>(["T3"]);
+const LAUNCH_APPROVER_TIERS: ReadonlySet<Tier> = new Set<Tier>(["T2", "T3"]);
 
 const LEASE_FREE_KINDS = new Set(["withdrawal", "amendment", "proposal", "maintainer", "orchestrator"]);
 
@@ -76,6 +85,7 @@ export function evaluateGate(input: GateInput, policy: Policy): GateDecision {
   const add = new Set<string>();
   const remove = new Set<string>();
   let close: ReasonCode | null = null;
+  const notes: string[] = [];
 
   // Blank PR body → no-form (REQ-721).
   if (input.pr.body.trim() === "") {
@@ -107,10 +117,13 @@ export function evaluateGate(input: GateInput, policy: Policy): GateDecision {
   // A throughput profile (ADR 0020) may raise, never lower, the open-PR limit.
   const limit = Math.max(tierLimit, input.author.open_prs_limit ?? 0);
   // Enforcing the cap on merge groups would block the very merges that bring the author back under the limit.
+  // Owner decision 2026-12-12: over the cap the gate fails, but the PR is never closed for it. It stays open with
+  // a label and passes when it is evaluated again with the author back under the cap.
   if (input.event === "pull_request" && isRecordPr && !input.author.maintainer && input.author.tier !== "T0" && input.author.open_prs > limit) {
     reasons.add("limit-open-prs");
-    close ??= "limit-open-prs";
-  }
+    add.add(OPEN_PR_LIMIT_LABEL);
+    notes.push(`limit-open-prs: the author has ${input.author.open_prs} open pull requests and the limit is ${limit}. This pull request stays open. It is checked again when one of the author's pull requests is merged or closed, and on any push or edit.`);
+  } else if (input.event === "pull_request") remove.add(OPEN_PR_LIMIT_LABEL);
 
   // Lease (REQ-564: an unreachable API marks the PR, never closes it).
   const needsLease = isRecordPr && kind !== undefined && !LEASE_FREE_KINDS.has(kind) && !(kind === "deliverable" && input.lease.task_kind === "graph-curation" && (input.author.tier === "T2" || input.author.tier === "T3") && input.lease.status === "none");
@@ -127,7 +140,10 @@ export function evaluateGate(input: GateInput, policy: Policy): GateDecision {
   // Approval gate (REQ-755, REQ-813). Platform PRs rely on CODEOWNERS; we still report the state.
   if (r.approvalGated || input.orchestrator) {
     const humans = input.approvals.filter((a) => a.user_id !== input.pr.author_id && !a.involved);
-    const ok = humans.some((a) => a.maintainer) || humans.filter((a) => a.tier === "T3").length >= 2;
+    // Owner decision 2026-12-12 (ADR 0032 amendment): while `launch_open_tiers` is on, two uninvolved approvals
+    // from T2 or above suffice; with the switch off the rule is two uninvolved T3 again.
+    const peerTiers = policy.tiers.launch_open_tiers === true ? LAUNCH_APPROVER_TIERS : APPROVER_TIERS;
+    const ok = humans.some((a) => a.maintainer) || humans.filter((a) => peerTiers.has(a.tier)).length >= 2;
     if (!ok) reasons.add("approval-required");
   }
   if (r.platform && !input.approvals.some((a) => a.maintainer && a.user_id !== input.pr.author_id)) reasons.add("platform-approval-required");
@@ -156,6 +172,7 @@ export function evaluateGate(input: GateInput, policy: Policy): GateDecision {
     issues: errors.map((e) => ({ path: e.path, rule: e.rule })),
     labels: { add: [...add], remove: [...remove].filter((l) => !add.has(l)) },
     close,
+    notes,
     intake,
     summary: { status: conclusion, reasons: reasonList, error_count: errors.length, flag_count: flags, head_sha: input.pr.head_sha },
   };

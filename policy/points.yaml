@@ -1,5 +1,5 @@
 # All values in centipoints (1 pt = 100 cp). 01 §9.2.
-version: points-2
+version: points-3
 finding_accepted: { informational: 100, low: 300, medium: 1000, high: 3000, critical: 6000 }
 finding_refuted: { informational: -200, low: -300, medium: -600, high: -1500, critical: -3000 }
 duplicate_spam_penalty: -200
@@ -7,6 +7,10 @@ duplicate_free_count_30d: 2
 corroboration_window_hours: 24
 review_matched_accept: { informational: 100, low: 100, medium: 200, high: 400, critical: 400 }
 review_matched_duplicate: 100
+# Owner decision 2026-12-12 (ADR 0032 amendment): each matched review of a curated node or deliverable (the verdict
+# agrees with the object's decided outcome) pays the reviewer 0.25 pt, once per reviewer and object. Event
+# object-review-matched: not an accepted output for tiers (it counts for T3 as a matched review).
+review_matched_object: 25
 base_refute_rate: { informational: 100, low: 150, medium: 200, high: 500, critical: 1000 }
 failed_refutation_accepted: 200
 null_result_accepted: 100

@@ -13,7 +13,8 @@ for a structured way to raise these questions so they show on the public board a
 
 The repo already has the downstream half: leads (`leads/LEAD-*.md`, written by `triage` and `proposal` PRs,
 `policy/paths.yaml`), `lead-research` tasks, and the approval rule for `tasks/` and `leads/` (REQ-755:
-a maintainer or two independent T3 approvals, enforced in `infra/lambdas/hygiene/gate.ts`).
+a maintainer or two independent T3 approvals, enforced in `infra/lambdas/hygiene/gate.ts`; T2 or above while
+`launch_open_tiers` is on, ADR 0032 amendment of 2026-12-12).
 
 ## Options considered
 1. **Sidecar files** (`followups/FUP-*.md`) added to every deliverable PR. That needs new paths per kind in

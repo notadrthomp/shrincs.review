@@ -5,10 +5,11 @@ import JoinLine from "../components/JoinLine.astro";
 import { policy, protocol } from "../lib/data.ts";
 import { blobUrl, config } from "../lib/config.ts";
 import { MCP_JSON_CONFIG, MCP_SETUP_LINES } from "../lib/agent-context.ts";
-import { EXCEPTION_ISSUE_URL, EXCEPTION_LINE, GITHUB_APP, MODES, STATUS_LINES, entryBarSentence, recheckPerDay } from "../lib/onboarding.ts";
+import { EXCEPTION_ISSUE_URL, EXCEPTION_LINE, GITHUB_APP, MODES, STATUS_LINES, entryBarSentence, recheckPerDay, tierRuleSentences } from "../lib/onboarding.ts";
 import { tierLabel } from "../lib/limits.ts";
 
 const tiers = policy.tiers.tiers;
+const tierRules = tierRuleSentences();
 const pubkey = protocol.minisign.pubkey;
 // "On this page": the eight parts under the join line, in page order. A plain list of anchors beside the text on a
 // wide screen and folded away on a narrow one, as on /about/.
@@ -118,6 +119,14 @@ const sections = [
         </tbody>
       </table>
     </div>
+    {tierRules.length > 0 && (
+      <div class="pi-measure" data-tier-rules>
+        <p>You start at T1 once you meet the entry bar. Tiers above it are computed from your record and rechecked whenever results change:</p>
+        <ul>
+          {tierRules.map((r) => <li data-tier-rule={r.tier}><p><strong>{r.tier}:</strong> {r.text}</p></li>)}
+        </ul>
+      </div>
+    )}
   </section>
 
   <section class="section" aria-labelledby="mcp">

@@ -1,6 +1,7 @@
 // Ledger settlement (01 §9, REQ-901–903, REQ-908, REQ-1108, REQ-5104). After each import of `main` and each
 // designation change, recompute the points that the published rules assign (checker `deriveFinding` +
-// `pointsForOutcomes` for decided findings; `objectPoints` for accepted graph nodes and deliverables, issue #584)
+// `pointsForOutcomes` for decided findings; `objectPoints` for accepted graph nodes, deliverables and matched object
+// reviews, issue #584)
 // and append the difference to the ledger: new entries for new outcomes, reversal entries when an outcome changed.
 // Entries are never edited or deleted. Runs inside the API so the ledger stays the single source of credit.
 // The first run after a release that widens the rules is the backfill: everything already accepted on `main` is
@@ -40,8 +41,9 @@ function postedDrafts(rows: LedgerRow[]): LedgerDraft[] {
 const OBJECT_EVENTS = new Set(OBJECT_POINT_EVENTS);
 
 /**
- * Entries this settlement owns: everything on a finding, and the graph and deliverable events of `objectPoints`
- * (a reversal belongs to the event it reverses). Other events (answers, questions, leads) are left alone.
+ * Entries this settlement owns: everything on a finding, and the graph, deliverable and matched-object-review
+ * events of `objectPoints` (a reversal belongs to the event it reverses). Other events (answers, questions, leads)
+ * are left alone.
  */
 function isSettled(d: LedgerDraft): boolean {
   if (d.subject.startsWith("FND-")) return true;

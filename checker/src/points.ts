@@ -12,6 +12,8 @@ export interface PointsPolicy {
   corroboration_window_hours: number;
   review_matched_accept: Record<Severity, number>;
   review_matched_duplicate: number;
+  /** Per matched review of a curated node or deliverable (owner decision 2026-12-12). Absent or 0 = not paid. */
+  review_matched_object?: number;
   base_refute_rate: Record<Severity, number>;
   failed_refutation_accepted: number;
   null_result_accepted: number;
@@ -250,7 +252,56 @@ export const GRAPH_NODE_PREFIXES: readonly string[] = ["CON", "SPC", "COD", "IMP
  */
 export const OBJECT_POINT_EVENTS: readonly string[] = [
   "graph-accepted", "null-result-accepted", "failed-refutation-accepted", "vectors-accepted", "adapter-accepted", "explainer-approved",
+  "object-review-matched",
 ];
+
+/** Ledger event of a matched object review. Not an accepted output for tiers (it counts for T3 as a matched review). */
+export const OBJECT_REVIEW_MATCHED_EVENT = "object-review-matched";
+
+const OBJECT_SUPPORT = new Set(["valid", "valid-narrower"]);
+const OBJECT_REFUTE = new Set(["invalid", "not-reproducible", "out-of-scope"]);
+
+export interface MatchedObjectReview {
+  subject: string;
+  reviewer: number;
+  /** The reviewer's earliest matching review record of this object. */
+  review: string;
+}
+
+/**
+ * Object reviews whose verdict agrees with the decided outcome of the object they review, one per reviewer and
+ * object (owner decision 2026-12-12). The definition is the one the API uses to mark a review as matched for tiers
+ * (`markMatched` on import): the object is a node on `main` whose derived status is accepted (a supporting verdict
+ * matches) or rejected (a refuting verdict matches); every review record of the object counts, whatever its round.
+ * Two cases are left out here that can never be the reviewer's own credit or have no settled rule: a review by one
+ * of the object's authors, and proofs (`PRF-`, whose acceptance rule is not `deriveNodeStatus`).
+ * A draft, deprecated or undecided object has no matched reviews, so an entry is reversed when the outcome changes.
+ */
+export function matchedObjectReviews(repo: RepoContent, ctx: DeriveContext): MatchedObjectReview[] {
+  const bySubject = new Map<string, RecordFile<ReviewFrontMatter>[]>();
+  for (const r of repo.reviews) bySubject.set(r.data.subject, [...(bySubject.get(r.data.subject) ?? []), r]);
+  const out: MatchedObjectReview[] = [];
+  for (const n of repo.nodes) {
+    const id = n.data.id;
+    if (typeof id !== "string" || id.startsWith("PRF-")) continue;
+    const reviews = bySubject.get(id);
+    const authors = cleanAuthors(n.data.authors);
+    if (!reviews || authors.length === 0) continue;
+    const status = deriveNodeStatus(n, reviews, ctx);
+    const side = status === "accepted" ? OBJECT_SUPPORT : status === "rejected" ? OBJECT_REFUTE : undefined;
+    if (!side) continue;
+    const seen = new Set<number>();
+    const ordered = [...reviews].sort((a, b) => String(a.data.created ?? "").localeCompare(String(b.data.created ?? "")) || String(a.data.id ?? "").localeCompare(String(b.data.id ?? "")));
+    for (const r of ordered) {
+      const reviewer = r.data.authors?.[0];
+      if (typeof reviewer !== "number" || !Number.isInteger(reviewer) || authors.includes(reviewer) || seen.has(reviewer)) continue;
+      if (!side.has(String(r.data.verdict ?? ""))) continue;
+      seen.add(reviewer);
+      out.push({ subject: id, reviewer, review: String(r.data.id ?? "") });
+    }
+  }
+  return out.sort((a, b) => a.subject.localeCompare(b.subject) || a.reviewer - b.reviewer);
+}
 
 export interface ObjectPointsFacts {
   /** Centipoints fixed at lease time (REQ-904) for the lease that reserved this deliverable's ID. Absent = none locked. */
@@ -319,6 +370,8 @@ const DELIVERABLE_KIND: Record<string, DeliverableInput["kind"]> = {
  * - Deliverables: the amounts of `deliverablePoints`, split equally among the authors; no cap. Null results and
  *   failed refutations (`GRV-`) and explainer modules have a policy amount; vector sets and adapters are paid
  *   only the amount their lease locked.
+ * - Matched object reviews: `review_matched_object` to the reviewer, one entry per reviewer and object
+ *   (`matchedObjectReviews`); no cap, no split.
  */
 export function objectPoints(repo: RepoContent, ctx: DeriveContext, pp: PointsPolicy, facts: ObjectPointsFacts = {}): LedgerDraft[] {
   const accepted = acceptedObjects(repo, ctx);
@@ -334,6 +387,12 @@ export function objectPoints(repo: RepoContent, ctx: DeriveContext, pp: PointsPo
       if (typeof locked !== "number") continue;
       out.push(...deliverablePoints({ kind, subject: a.subject, authors: a.authors, points_locked: locked }, pp));
     } else out.push(...deliverablePoints({ kind, subject: a.subject, authors: a.authors }, pp));
+  }
+  const perReview = pp.review_matched_object ?? 0;
+  if (perReview > 0) {
+    for (const m of matchedObjectReviews(repo, ctx)) {
+      out.push({ person: m.reviewer, centipoints: perReview, event: OBJECT_REVIEW_MATCHED_EVENT, subject: m.subject, policy_version: pp.version, note: m.review });
+    }
   }
   return out;
 }

@@ -13,7 +13,12 @@ import { personRow } from "../src/people.ts";
 import { acceptedSince, desiredLedger, settleLedger } from "../src/settle.ts";
 import { rebuildFromAudit } from "../src/snapshot.ts";
 import { importRepo } from "../src/tasks.ts";
-import { AGENT, POLICY, REAL_ROOT, makeEnv } from "./helpers.ts";
+import { AGENT, POLICY as REAL_POLICY, REAL_ROOT, makeEnv as makeRealEnv } from "./helpers.ts";
+
+// These tests are about graph nodes and deliverables. Matched object reviews (review_matched_object, settled by the
+// same function) are switched off here and tested in settle-object-reviews.test.ts.
+const POLICY = { ...REAL_POLICY, points: { ...REAL_POLICY.points, review_matched_object: 0 } } as typeof REAL_POLICY;
+const makeEnv = (o: Parameters<typeof makeRealEnv>[0] = {}) => makeRealEnv({ policy: POLICY, ...o });
 
 const CONTENT = resolve(REAL_ROOT, "tests", "fixtures", "content");
 // The cap tests below were sized for a 10-point daily cap; they keep checking the mechanism with that number.

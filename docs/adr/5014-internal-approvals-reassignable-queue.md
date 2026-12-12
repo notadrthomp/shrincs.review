@@ -26,7 +26,8 @@ returned to the queue. The sweeper closes stale PRs with `lease_release: "time-e
   information only and does not set `involved`; with the cap on it sets `involved` for an approver who reviewed at
   least that many distinct subjects by one of the PR's authors in 30 days.
   Unknown people are `T0`, not involved (they can never count). The gate still decides what counts (2 uninvolved
-  T3 or a maintainer); maintainer status is reported but does not clear involvement.
+  T3 or a maintainer; 2 uninvolved T2 or above while `launch_open_tiers` is on, ADR 0032 amendment of 2026-12-12);
+  maintainer status is reported but does not clear involvement.
 - **`GET /internal/leases/reassignable?after=<lease id>&limit=1..500`** (HMAC over the empty body; default 100):
   runs the expiry sweep first, then returns `{leases: [{id, task, slot, kind, state, reassigned:false,
   release_reason, ended_at}], next_after}` for leases in `expired`/`released` with no `reassigned_at`, ordered by

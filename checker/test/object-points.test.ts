@@ -3,13 +3,15 @@ import { describe, expect, it } from "vitest";
 import { acceptanceInstant, nodeAcceptedAt } from "../src/derive.ts";
 import type { Designation } from "../src/auto-review.ts";
 import type { CommonFrontMatter, GraveyardFrontMatter, RecordFile, RepoContent, ReviewFrontMatter } from "../src/model.ts";
-import { OBJECT_POINT_EVENTS, acceptedObjects, objectPoints, type PointsPolicy } from "../src/points.ts";
+import { OBJECT_POINT_EVENTS, OBJECT_REVIEW_MATCHED_EVENT, acceptedObjects, objectPoints as allObjectPoints, type PointsPolicy } from "../src/points.ts";
 import { common, conRec, ctx, emptyRepo, policy, rec, reviewRec, spcRec } from "./fixtures.ts";
 
 // The cap tests were sized for a 10-point daily cap; they keep checking the mechanism with that number (the value in
 // force is 5000 since ADR 0037, pinned in points.test.ts).
 const pp = { ...(policy.points as unknown as PointsPolicy), graph_daily_cap: 1000 };
 const sum = (xs: { centipoints: number }[]) => xs.reduce((a, b) => a + b.centipoints, 0);
+/** Graph and deliverable entries only: matched object reviews (same function) are tested in object-review-points.test.ts. */
+const objectPoints = (...args: Parameters<typeof allObjectPoints>) => allObjectPoints(...args).filter((e) => e.event !== OBJECT_REVIEW_MATCHED_EVENT);
 const of = (xs: { person: number; event: string; subject: string; centipoints: number }[]) => xs.map((x) => [x.person, x.event, x.subject, x.centipoints]);
 
 let seq = 0;
@@ -163,7 +165,7 @@ describe("deliverables (REQ-908)", () => {
       graveyard: [grv("GRV-000001", "null-result"), grv("GRV-000002", "failed-refutation")],
     });
     repo.reviews = [...repo.nodes, ...repo.graveyard].flatMap((n) => two(String(n.data.id)));
-    const events = new Set(objectPoints(repo, ctx(), pp, { pointsLocked: () => 300 }).map((e) => e.event));
+    const events = new Set(allObjectPoints(repo, ctx(), pp, { pointsLocked: () => 300 }).map((e) => e.event));
     expect([...events].sort()).toEqual([...OBJECT_POINT_EVENTS].sort());
   });
 });

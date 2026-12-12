@@ -58,7 +58,8 @@ Policy and governance files only. The values (old → new):
 - **Unchanged**: `policy/quorum.yaml` (the evidence needed to accept a finding), auto-review spend caps, API request
   rate limits (reads and mutations per minute, sign-in limits, body sizes), `job_quota_per_day`, the content and
   mention lints, the conflict-of-interest rules, `entry_bar.account_age_days: 90`, T0 at zero, `follow_ups.per_pr: 3`,
-  `ttl_hours`, the stuck-lease sweep, all point amounts, and everything under `protocol/`.
+  `ttl_hours`, the stuck-lease sweep, all point amounts (`points-3` later adds one new amount, see Consequences), and
+  everything under `protocol/`.
 
 ## Consequences
 - **Content sync (ADR 0031).** The Task API and `shrincs-gate` read `policy/` and `governance/` from main, so the
@@ -77,3 +78,11 @@ Policy and governance files only. The values (old → new):
   6.13 and the auto-task limit. Protocol 0.3.3 is being prepared separately and carries the new ones. Until it is
   signed, the API and the site are authoritative for these values.
 - Tightening later is a platform PR that lowers the values; no task or record needs rewriting.
+- **Code changes from the same decision.** "All but obvious malicious activity" also needed four changes in code,
+  recorded as the dated amendment of ADR 0032: T3 is reached on the review requirements alone (with the values above,
+  5 matched reviews on 1 distinct day at a match rate of 0.8), without T2; matched object reviews are paid
+  (`policy/points.yaml` `points-3` adds `review_matched_object: 25`, the only point amount that changes; event
+  `object-review-matched`, not an accepted output for tiers); over the open-PR limit (50 for T1, T2, T3 and E above)
+  `shrincs-gate` fails with `limit-open-prs` but no longer closes the pull request; and while `launch_open_tiers` is
+  true, two uninvolved approvals from T2 or above satisfy the approval rule for `tasks/`, `leads/` and `baseline/`
+  (one maintainer approval still suffices). These need an API release and a `hygiene` Lambda release.

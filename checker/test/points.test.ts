@@ -81,8 +81,8 @@ describe("finding points (§9.2)", () => {
 });
 
 describe("launch-phase caps (ADR 0037)", () => {
-  it("the repository policy is points-2: 50 points of graph work a day, 10 paid reviews per pair, amounts unchanged", () => {
-    expect(real).toMatchObject({ version: "points-2", graph_daily_cap: 5000, pair_cap_per_30d: 10, graph_node: 50, graph_link: 20 });
+  it("the repository policy is points-3: 50 points of graph work a day, 10 paid reviews per pair, 0.25 point per matched object review, other amounts unchanged", () => {
+    expect(real).toMatchObject({ version: "points-3", graph_daily_cap: 5000, pair_cap_per_30d: 10, graph_node: 50, graph_link: 20, review_matched_object: 25 });
     expect(real.finding_accepted).toEqual({ informational: 100, low: 300, medium: 1000, high: 3000, critical: 6000 });
     // 100 nodes of 70 cp in one day (7000 uncapped) pay 5000.
     const items = Array.from({ length: 100 }, (_, i) => ({ subject: `CON-n${i}`, authors: [1], links: 1, day: "2026-12-10" }));

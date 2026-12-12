@@ -301,7 +301,7 @@ export function isPlatformPath(path: string, policy: Policy): boolean {
 
 export interface PathClassification {
   platform: string[];
-  /** tasks/, leads/ and baseline/ need maintainer or 2×T3 approval (REQ-755); baseline/ also CODEOWNERS. */
+  /** tasks/, leads/ and baseline/ need maintainer or 2×T3 approval (REQ-755; 2×T2+ while `launch_open_tiers` is on); baseline/ also CODEOWNERS. */
   approvalGated: string[];
   content: string[];
 }

@@ -583,7 +583,7 @@ export const joinLine = `Get ${protocolShortUrl} and tell me the next steps.`;
 
 export const TRACKS = {
   findings: { label: "Findings", events: ["finding-accepted", "finding-refuted", "finding-duplicate-spam", "lead-produced-finding"] },
-  reviews: { label: "Reviews and refutations", events: ["review-matched", "refutation-correct", "failed-refutation-accepted"] },
+  reviews: { label: "Reviews and refutations", events: ["review-matched", "object-review-matched", "refutation-correct", "failed-refutation-accepted"] },
   proofs: { label: "Proofs", events: ["proof-accepted", "proof-recheck-accepted"] },
   crosstest: { label: "Cross-testing", events: ["vectors-accepted", "adapter-accepted", "model-accepted"] },
   knowledge: { label: "Knowledge and explainer", events: ["graph-accepted", "explainer-approved", "null-result-accepted"] },

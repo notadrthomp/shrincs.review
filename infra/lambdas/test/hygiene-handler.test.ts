@@ -2,7 +2,8 @@ import { describe, expect, it } from "vitest";
 import { loadGovernance } from "../../../checker/src/loader.ts";
 import { loadPolicy } from "../../../checker/src/policy.ts";
 import type { NormalizedEvent } from "../webhook-ingest/core.ts";
-import { CHECK_NAME, formLeaseId, handleHygiene, parsePrForm, type GithubPort, type HygieneDeps, type PrDetails, type TaskApiPort } from "../hygiene/handler.ts";
+import { BudgetExhaustedError } from "../lib/github.ts";
+import { CHECK_NAME, RECHECK_DEADLINE_MS, RECHECK_MAX, formLeaseId, handleHygiene, parsePrForm, type GithubPort, type HygieneDeps, type PrDetails, type TaskApiPort } from "../hygiene/handler.ts";
 import { normalize, routesFor, sideRoutesFor } from "../webhook-ingest/core.ts";
 
 const policy = loadPolicy(new URL("../../..", import.meta.url).pathname);
@@ -129,6 +130,101 @@ describe("hygiene handler", () => {
   it("ignores closed PRs and unrelated actions", async () => {
     const { deps, calls } = fake();
     await handleHygiene(ev("pull_request.closed"), deps);
+    expect(calls.checks).toEqual([]);
+  });
+});
+
+describe("open-PR limit: the PR stays open and is evaluated again (owner decision 2026-12-12)", () => {
+  const LABEL = "hygiene:open-pr-limit";
+  const limit = policy.tiers.tiers.T1!.open_prs;
+  const summaryOf = (calls: { checks: unknown[] }, i = 0) => (calls.checks[i] as { output: { summary: string } }).output.summary;
+
+  it("over the limit: fails the gate with the reason and a message, labels the PR, and does not close it", async () => {
+    const { deps, calls } = fake({ api: { person: async () => ({ tier: "T1", open_prs: limit + 1 }) } });
+    const r = await handleHygiene(ev(), deps);
+    expect(r.closed).toEqual([]);
+    expect(calls.closed).toEqual([]);
+    expect(calls.checks).toEqual([expect.objectContaining({ name: CHECK_NAME, conclusion: "failure", external_id: "pr:5" })]);
+    expect(summaryOf(calls)).toContain("reasons: limit-open-prs");
+    expect(summaryOf(calls)).toContain(`note: limit-open-prs: the author has ${limit + 1} open pull requests and the limit is ${limit}. This pull request stays open.`);
+    expect(calls.labels).toEqual([expect.objectContaining({ add: expect.arrayContaining([LABEL]) })]);
+    // The PR is open, so it is recorded with the Task API like any other open PR (failing checks).
+    expect(calls.events).toEqual([expect.objectContaining({ type: "pr.opened", pr: 5, checks: "failing" })]);
+  });
+
+  it("back under the limit: the same PR passes on its next evaluation and loses the label", async () => {
+    let open = limit + 1;
+    const { deps, calls } = fake({ api: { person: async () => ({ tier: "T1", open_prs: open }) } });
+    await handleHygiene(ev(), deps);
+    open = limit;
+    await handleHygiene(ev("pull_request.edited"), deps);
+    expect(calls.checks.map((c) => (c as { conclusion: string }).conclusion)).toEqual(["failure", "success"]);
+    expect(calls.labels[1]).toEqual(expect.objectContaining({ remove: expect.arrayContaining([LABEL]) }));
+    expect(calls.closed).toEqual([]);
+  });
+
+  it("a merged or closed PR re-runs the gate for the same author's waiting PRs, oldest first, without closing or intake", async () => {
+    const asked: [string, string][] = [];
+    const evaluated: number[] = [];
+    const { deps, calls } = fake({
+      api: { person: async () => ({ tier: "T1", open_prs: limit }) },
+      gh: { listOpenPrsByAuthor: async (login, label) => (asked.push([login, label]), [7, 9]) },
+    });
+    const getPr = deps.github.getPr;
+    deps.github.getPr = async (n) => (evaluated.push(n), { ...(await getPr(n)), number: n });
+    const closed = { ...ev("pull_request.closed"), pr: { ...ev().pr!, number: 3, state: "closed", merged: true } };
+    const r = await handleHygiene(closed, deps);
+    expect(asked).toEqual([["alice", LABEL]]);
+    expect(r).toEqual({ evaluated: [7, 9], closed: [], intake: [] });
+    expect(evaluated).toEqual([7, 9]); // the closed PR itself is not evaluated
+    expect(calls.checks).toEqual([
+      expect.objectContaining({ conclusion: "success", external_id: "pr:7" }), expect.objectContaining({ conclusion: "success", external_id: "pr:9" }),
+    ]);
+    expect(calls.labels).toEqual([expect.objectContaining({ remove: expect.arrayContaining([LABEL]) }), expect.objectContaining({ remove: expect.arrayContaining([LABEL]) })]);
+    expect(calls.closed).toEqual([]);
+    expect(calls.events).toEqual([]);
+  });
+
+  it("a re-run never closes a waiting PR, even for a reason that closes on the PR's own events", async () => {
+    const { deps, calls } = fake({
+      api: { person: async () => ({ tier: "T1", open_prs: limit + 3 }), verifyLease: async () => ({ valid: false, reason: "expired" }) },
+      gh: { listOpenPrsByAuthor: async () => [5] },
+    });
+    const r = await handleHygiene({ ...ev("pull_request.closed"), pr: { ...ev().pr!, number: 3, state: "closed" } }, deps);
+    expect(r).toEqual({ evaluated: [5], closed: [], intake: [] });
+    expect(summaryOf(calls)).toMatch(/reasons: .*limit-open-prs/);
+    expect(summaryOf(calls)).toContain("no-lease");
+    expect(calls.closed).toEqual([]);
+    expect(calls.events).toEqual([]);
+  });
+
+  it("bounds the re-run: at most RECHECK_MAX PRs, none started after the deadline, one failure does not stop the rest", async () => {
+    const many = Array.from({ length: RECHECK_MAX + 4 }, (_, i) => 100 + i);
+    const a = fake({ gh: { listOpenPrsByAuthor: async () => many } });
+    expect((await handleHygiene(ev("pull_request.closed"), a.deps)).evaluated).toHaveLength(RECHECK_MAX);
+
+    let t = 0;
+    const b = fake({ gh: { listOpenPrsByAuthor: async () => many } });
+    b.deps.nowMs = () => t;
+    const post = b.deps.github.postCheckRun;
+    b.deps.github.postCheckRun = async (run) => { t += RECHECK_DEADLINE_MS; await post(run); };
+    expect((await handleHygiene(ev("pull_request.closed"), b.deps)).evaluated).toHaveLength(2);
+
+    const c = fake({ gh: { listOpenPrsByAuthor: async () => [7, 8, 9] } });
+    const getPr = c.deps.github.getPr;
+    c.deps.github.getPr = async (n) => { if (n === 8) throw new Error("boom"); return { ...(await getPr(n)), number: n }; };
+    await expect(handleHygiene(ev("pull_request.closed"), c.deps)).rejects.toThrow("boom");
+    expect(c.calls.checks.map((x) => (x as { external_id: string }).external_id)).toEqual(["pr:7", "pr:9"]);
+
+    const d = fake({ gh: { listOpenPrsByAuthor: async () => [7, 8, 9] } });
+    const getPrD = d.deps.github.getPr;
+    d.deps.github.getPr = async (n) => { if (n === 8) throw new BudgetExhaustedError(120); return { ...(await getPrD(n)), number: n }; };
+    expect((await handleHygiene(ev("pull_request.closed"), d.deps)).evaluated).toEqual([7]); // out of calls: stop quietly
+  });
+
+  it("without the listing port a closed PR is ignored, as before", async () => {
+    const { deps, calls } = fake();
+    expect(await handleHygiene(ev("pull_request.closed"), deps)).toEqual({ evaluated: [], closed: [], intake: [] });
     expect(calls.checks).toEqual([]);
   });
 });

@@ -7,8 +7,9 @@ import type { Issue } from "../../../checker/src/issues.ts";
 import type { Policy } from "../../../checker/src/policy.ts";
 import { parseBranch, type CommitInput, type PrFile, type PrForm } from "../../../checker/src/pr.ts";
 import type { TaskKind, Tier } from "../../../checker/src/model.ts";
+import { BudgetExhaustedError } from "../lib/github.ts";
 import type { NormalizedEvent } from "../webhook-ingest/core.ts";
-import { evaluateGate, type Approval, type GateDecision, type LeaseVerification } from "./gate.ts";
+import { OPEN_PR_LIMIT_LABEL, evaluateGate, type Approval, type GateDecision, type LeaseVerification } from "./gate.ts";
 
 export const CHECK_NAME = "shrincs-gate";
 
@@ -39,6 +40,11 @@ export interface GithubPort {
   postCheckRun(run: { name: string; head_sha: string; external_id: string; conclusion: "success" | "failure"; output: { title: string; summary: string } }): Promise<void>;
   setLabels(number: number, change: { add: string[]; remove: string[] }): Promise<void>;
   close(number: number, reason: string): Promise<void>;
+  /**
+   * Open PRs of one author that carry `label`, oldest first. Optional: without it, a PR that waits on the open-PR
+   * limit is only evaluated again by its own events (push, edit, review).
+   */
+  listOpenPrsByAuthor?(authorLogin: string, label: string): Promise<number[]>;
 }
 
 export interface LeaseVerifyResponse {
@@ -76,6 +82,8 @@ export interface HygieneDeps {
    */
   validateTree(pr: PrDetails, paths: string[], mergeGroupSha?: string): Promise<Issue[]>;
   repoUrl: string; // https://github.com/<CONTENT_REPO>, from configuration (ADR 0001)
+  /** Clock for the re-evaluation deadline (tests); defaults to Date.now. */
+  nowMs?: () => number;
 }
 
 /**
@@ -185,6 +193,7 @@ export async function evaluatePr(deps: HygieneDeps, event: "pull_request" | "mer
 /** Check-run text is built only from structured fields (REQ-577): reason codes, rule IDs and paths. */
 export function checkOutput(d: GateDecision): { title: string; summary: string } {
   const lines = [`status: ${d.summary.status}`, `reasons: ${d.summary.reasons.join(", ")}`, `errors: ${d.summary.error_count}`, `flags: ${d.summary.flag_count}`];
+  for (const n of d.notes) lines.push(`note: ${n}`);
   for (const i of d.issues.slice(0, 50)) lines.push(`- ${i.rule} ${JSON.stringify(i.path)}`);
   if (d.issues.length > 50) lines.push(`- (+${d.issues.length - 50} more)`);
   return { title: `${CHECK_NAME}: ${d.conclusion}`, summary: "```\n" + lines.join("\n") + "\n```" };
@@ -227,6 +236,39 @@ export interface HygieneResult {
 /** Review actions that change which approvals count, so the gate (e.g. `platform-approval-required`) is re-run. */
 export const REVIEW_REEVALUATE = /^pull_request_review\.(?:submitted|dismissed)$/;
 
+/** At most this many waiting PRs are evaluated again per closed PR, and none is started after the deadline. */
+export const RECHECK_MAX = 5;
+export const RECHECK_DEADLINE_MS = 25_000;
+
+/**
+ * A PR of `authorLogin` was merged or closed, so the author may be back under the open-PR limit: evaluate the
+ * author's PRs that wait on it (label `hygiene:open-pr-limit`) again, oldest first. Like a review event this only
+ * re-posts `shrincs-gate` and the labels; it never closes a PR and records no intake. Each PR counts the author's
+ * open PRs afresh, so the ones still over the limit keep waiting. One failed evaluation does not stop the others.
+ */
+async function recheckWaiting(deps: HygieneDeps, authorLogin: string, res: HygieneResult): Promise<HygieneResult> {
+  if (!deps.github.listOpenPrsByAuthor || !authorLogin) return res;
+  const now = deps.nowMs ?? Date.now;
+  const start = now();
+  const waiting = (await deps.github.listOpenPrsByAuthor(authorLogin, OPEN_PR_LIMIT_LABEL)).slice(0, RECHECK_MAX);
+  let failure: { error: unknown } | undefined;
+  for (const n of waiting) {
+    if (now() - start > RECHECK_DEADLINE_MS) break;
+    try {
+      res.evaluated.push(...(await handlePrGate(deps, n, RECHECK_KIND)).evaluated);
+    } catch (error) {
+      // Out of GitHub calls for this invocation: the rest wait for the next closed PR (or their own next event).
+      if (error instanceof BudgetExhaustedError) break;
+      failure ??= { error };
+    }
+  }
+  if (failure) throw failure.error;
+  return res;
+}
+
+/** `handlePrGate` kind for a re-evaluation that must not close the PR or record intake. */
+const RECHECK_KIND = "recheck.open-pr-limit";
+
 /**
  * Entry point for `pull_request.*`, `pull_request_review.submitted|dismissed` and `merge_group.checks_requested`
  * events routed to `hygiene`.
@@ -264,6 +306,7 @@ export async function handleHygiene(event: NormalizedEvent, deps: HygieneDeps): 
     });
     return res;
   }
+  if (event.pr && event.kind === "pull_request.closed") return recheckWaiting(deps, event.pr.author_login, res);
   if (!event.pr || !/^pull_request\.(?:opened|reopened|synchronize|edited|ready_for_review|labeled|unlabeled)$/.test(event.kind)) return res;
   if (event.pr.state !== "open") return res;
   return handlePrGate(deps, event.pr.number, event.kind);
@@ -292,7 +335,7 @@ async function handlePrGate(deps: HygieneDeps, number: number, kind: string): Pr
     await deps.github.postCheckRun({ name: CHECK_NAME, head_sha: pr.head_sha, external_id: `pr:${pr.number}`, conclusion: decision.conclusion, output: checkOutput(decision) });
   }
   if (decision.labels.add.length || decision.labels.remove.length) await deps.github.setLabels(pr.number, decision.labels);
-  if (decision.close && !REVIEW_REEVALUATE.test(kind)) {
+  if (decision.close && !REVIEW_REEVALUATE.test(kind) && kind !== RECHECK_KIND) {
     await deps.github.close(pr.number, decision.close);
     res.closed.push(pr.number);
   }

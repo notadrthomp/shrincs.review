@@ -55,6 +55,39 @@ from 77 to 1 an hour. Causes found in the code:
    Templates gain a "Depth" section. A submission within `quick_submission_flag_minutes: 5` of the claim is flagged
    (advisory queue `quick-submission`, `flags` in the link response). It is never refused.
 
+## Amendment 2026-12-12 (owner decision): T3 without T2, paid object reviews, open-PR limit, T2 approvals
+Owner decision of 2026-12-12 (Rob1Ham): the launch rules are loosened further; all but obviously malicious activity is
+to be allowed for now. Four rules change. Path rules, lints, the quorum for accepting findings, the platform-path
+approval (`platform-approval-required`) and the rule that a PR author never approves their own PR are unchanged.
+
+1. **T3 without T2** (replaces the order implied by decision 5). `computeTier` returned T1 for everyone who was not
+   T2, and T2 needs accepted outputs, which a person who only reviews never gets: in production a reviewer with 34
+   matched reviews and a match rate of 1.0 was still T1. T3 is now reached on the review requirements alone
+   (`matched_reviews`, `distinct_days`, `match_rate` of `policy/tiers.yaml` T3, and no independence violation). T2 is
+   unchanged for people who qualify through accepted outputs; a reversal in the last 30 days blocks T2 only.
+2. **Matched object reviews are paid.** `policy/points.yaml` `review_matched_object: 25` (0.25 point, `points-3`). One
+   entry, event `object-review-matched`, per reviewer and reviewed object when the review's verdict agrees with the
+   object's decided outcome. "Matched" is the definition the tier count already uses (decision 5: a node on `main`
+   that is accepted and a supporting verdict, or rejected and a refuting one), so `matched_reviews` and the ledger
+   agree; a review by one of the object's authors and statement checks of proofs are not paid. It is settled by the
+   reconciling settlement of issue #584 (`objectPoints`): idempotent, reproduced by a rebuild, reversed when the
+   outcome changes, and backfilled by the first settlement after the release. No daily cap and no pair cap apply.
+   The event is **not** an accepted output for tiers (`ACCEPTED_EVENTS` is unchanged): object reviews count for T3
+   as matched reviews, not for T2.
+3. **The open-PR limit no longer closes pull requests.** Over the author's cap `shrincs-gate` fails with
+   `limit-open-prs` and a note that states the count and the limit; the PR stays open with the label
+   `hygiene:open-pr-limit`. It passes when it is evaluated again with the author back under the cap: on any push or
+   edit of the PR, and when one of the same author's PRs is merged or closed (`hygiene` then re-runs the gate for
+   the author's labelled PRs, oldest first, at most 5 per closed PR, without closing anything or recording intake).
+   The sweeper's staleness rule (failing gate, no push for 7 days) still applies to a PR that waits that long.
+4. **Approvals on `tasks/**`, `leads/**` and `baseline/**`.** While `launch_open_tiers` is true, two uninvolved
+   approvals from people at T2 or above are enough; one uninvolved maintainer approval still suffices alone. With
+   `launch_open_tiers: false` the old rule applies unchanged (a maintainer, or two uninvolved T3). "Uninvolved" is
+   what `/internal/approvers` reports (ADR 5014).
+
+Tests: `api/test/settle-object-reviews.test.ts`, `checker/test/object-review-points.test.ts`,
+`infra/lambdas/test/gate.test.ts`, `infra/lambdas/test/hygiene-handler.test.ts`.
+
 ## Consequences
 - Independence now rests on own-work, clusters and second-look rules only. A reviewer can review one author often. The
   cluster flag (maintainer) is the remedy if that is abused.

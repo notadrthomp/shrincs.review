@@ -25,6 +25,8 @@ query public data by login with the sign-in App's own zero-permission credential
 - Overrides: latest of `governance/tier-overrides.yaml` and admin `tier-override` control wins. **Superseded by ADR
   0019:** both are gone; `governance/exceptions.yaml` (with a required expiry) is the one source.
 - Badge holders and maintainers rank as T3 for eligibility and use the `E` / `M` limit rows.
+- Amended 2026-12-12 (owner decision, ADR 0032 amendment): T3 is computed from the review inputs alone and no
+  longer needs T2. The ledger event `object-review-matched` is not an acceptance event.
 - Probation (T1): points < `points_below` or ≥3 refuted with <25% acceptance starts a 7-day pause of
   finding-producing kinds, lifted early by 4 matched reviews; it re-arms only after a new refutation.
 

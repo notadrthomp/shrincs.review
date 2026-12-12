@@ -219,5 +219,6 @@ Suspension is appealable like any other decision ([Appeals](#appeals-req-5103)).
 
 Policy, protocol, templates, governance files and the baseline change only by maintainer-approved platform PR
 (CODEOWNERS, REQ-701). Task and lead definitions need a human maintainer approval or two independent T3 approvals
-(REQ-755). Rule changes that affect derived state trigger recomputation, published in the feed with old and new
+(REQ-755). While the launch switch `launch_open_tiers` in `policy/tiers.yaml` is on, two independent approvals from
+tier T2 or above are enough (owner decision 2026-12-12, ADR 0032). The author of a pull request never counts. Rule changes that affect derived state trigger recomputation, published in the feed with old and new
 rule versions (REQ-312).

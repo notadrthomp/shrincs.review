@@ -171,10 +171,11 @@ export function computeTier(ctx: Ctx, entryMet: boolean, inputs: Record<string, 
   const t2 = ctx.policy.tiers.tiers.T2 as unknown as TierSpec;
   const t3 = ctx.policy.tiers.tiers.T3 as unknown as TierSpec;
   const isT2 = Number(inputs.accepted_outputs) >= (t2.accepted_outputs ?? 10) && Number(inputs.accepted_distinct_days) >= (t2.distinct_days ?? 3) && !inputs.reversal_last_30d;
-  if (!isT2) return "T1";
+  // Owner decision 2026-12-12 (ADR 0032 amendment): T3 rests on the review record alone. It no longer needs T2,
+  // which a person who only reviews can never reach (reviews of objects are not accepted outputs).
   const isT3 = Number(inputs.matched_reviews) >= (t3.matched_reviews ?? 30) && Number(inputs.matched_distinct_days) >= (t3.distinct_days ?? 7)
     && Number(inputs.match_rate) >= (t3.match_rate ?? 0.8) && Number(inputs.independence_violations) === 0;
-  return isT3 ? "T3" : "T2";
+  return isT3 ? "T3" : isT2 ? "T2" : "T1";
 }
 
 /**

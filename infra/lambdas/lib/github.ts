@@ -499,6 +499,16 @@ export class GitHubClient {
     await this.request("DELETE", this.r(`/issues/${n}/labels/${encodeURIComponent(label)}`), { allow: [404] });
   }
 
+  /**
+   * Numbers of one author's open PRs, oldest first, optionally only those that carry `label`. Read from the issues
+   * listing (core rate limit; at most 300 of the author's open issues and PRs are looked at), which reflects a
+   * PR closed a moment ago; the search index can lag behind it.
+   */
+  async listOpenPrNumbers(creator: string, label?: string): Promise<number[]> {
+    const items = await this.paginate<{ number: number; pull_request?: unknown }>(this.r("/issues"), { state: "open", creator, labels: label, sort: "created", direction: "asc" }, undefined, 3);
+    return items.filter((i) => i.pull_request !== undefined && i.pull_request !== null).map((i) => i.number);
+  }
+
   // ---- search (separate 30/min rate limit)
   async searchIssuesCount(q: string): Promise<number> {
     return (await this.request<{ total_count: number }>("GET", "/search/issues", { query: { q, per_page: 1 } })).data.total_count;

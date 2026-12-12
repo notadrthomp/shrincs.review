@@ -186,6 +186,17 @@ describe("GitHubClient", () => {
     expect(JSON.parse(f.requests[4]!.body)).toEqual({ state: "closed" });
   });
 
+  it("lists one author's open PRs with a label, oldest first, leaving plain issues out", async () => {
+    const { gh, f } = client([(r) => (r.url.pathname === `/repos/${REPO}/issues`
+      ? jsonResponse([{ number: 7, pull_request: { url: "x" } }, { number: 8 }, { number: 9, pull_request: { url: "y" } }]) : undefined)]);
+    expect(await gh.listOpenPrNumbers("alice", "hygiene:open-pr-limit")).toEqual([7, 9]);
+    const q = f.requests[0]!.url.searchParams;
+    expect([q.get("state"), q.get("creator"), q.get("labels"), q.get("sort"), q.get("direction")]).toEqual(["open", "alice", "hygiene:open-pr-limit", "created", "asc"]);
+    // Without a label: every open PR of the author (the open-PR count after one of them closed).
+    expect(await gh.listOpenPrNumbers("alice")).toEqual([7, 9]);
+    expect(f.requests[1]!.url.searchParams.has("labels")).toBe(false);
+  });
+
   it("enqueues through GraphQL and surfaces GraphQL errors", async () => {
     let fail = false;
     const { gh, f } = client([(r) => {

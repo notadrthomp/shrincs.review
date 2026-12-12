@@ -36,6 +36,8 @@ const scoring = [
   { key: "finding_refuted", label: "Finding refuted" },
   { key: "review_matched_accept", label: "Matching review" },
 ].map((r) => ({ ...r, row: bySeverity(r.key) })).filter((r): r is typeof r & { row: Record<string, number> } => r.row !== null);
+// Matched object reviews (owner decision 2026-12-12): one flat amount, shown in the note when the policy has it.
+const objectReview = typeof policy.points.review_matched_object === "number" && policy.points.review_matched_object > 0 ? policy.points.review_matched_object : null;
 const sentence = (word: string) => word.charAt(0).toUpperCase() + word.slice(1);
 ---
 <Base title="Leaderboard" description="Who has earned points in the open security review of SHRINCS, and everyone who has taken part.">
@@ -126,7 +128,7 @@ const sentence = (word: string) => word.charAt(0).toUpperCase() + word.slice(1);
           </table>
         </div>
         <p class="note">In points. An accepted finding scores by its verified severity and a refuted one by the severity it claimed; a finding’s points are split between its finders.
-          A matching review is a counted review that agreed with an accepted finding. Proofs, test vectors, explainer modules, graph nodes and answers score too, and caps apply.
+          A matching review is a counted review that agreed with an accepted finding.{objectReview !== null && <> A review of a graph node or deliverable that agreed with its outcome scores <span data-score-object-review>{formatPoints(objectReview)}</span>.</>} Proofs, test vectors, explainer modules, graph nodes and answers score too, and caps apply.
           The numbers are read from <a href={blobUrl("policy/points.yaml")}><span class="mono">policy/points.yaml</span></a>.</p>
       </div>
     </section>

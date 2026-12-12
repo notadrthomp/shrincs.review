@@ -25,6 +25,8 @@ import type { GithubPort, PrDetails, TaskApiPort } from "./handler.ts";
 /** Label namespaces the App may add or remove (01 §7.4). `triage:` is the orchestrator's, `gate:` maintainers'. */
 export const APP_LABEL_NAMESPACES = ["kind:", "state:", "sev:", "hygiene:"];
 const appLabel = (l: string) => APP_LABEL_NAMESPACES.some((p) => l.startsWith(p));
+/** A GitHub login, including an App's (`name[bot]`); anything else is never sent as a query value. */
+const LOGIN = /^[A-Za-z0-9](?:[A-Za-z0-9-]{0,38})(?:\[bot\])?$/;
 
 // ---------------------------------------------------------------- trusted config from the default branch
 
@@ -290,6 +292,9 @@ export function makeGithubPort(gh: GitHubClient, trees: HeadTrees, trusted: Trus
       // The reason code is in the shrincs-gate check-run output (REQ-742); no comment is posted (REQ-762).
       await gh.closePr(n);
     },
+    async listOpenPrsByAuthor(login, label) {
+      return appLabel(label) && LOGIN.test(login) ? gh.listOpenPrNumbers(login, label) : [];
+    },
   };
 }
 
@@ -356,7 +361,10 @@ export function makeTaskApiPort(api: TaskApiClient, gh: GitHubClient, people: Pe
       const p = (await people.get(api)).get(id);
       if (!p) throw new Error("person not in snapshot"); // handler falls back to "unknown → T1, mark not close"
       // The open-PR cap applies only at admission. Queue reconciliation must not depend on Search.
+      // After a closed PR (the re-run for the author's waiting PRs) the count is read from the issues listing:
+      // the search index may still count the PR that closed a moment ago, and the waiting PR would fail again.
       const open_prs = event.merge_group || event.workflow_run?.event === "merge_group" ? 0
+        : event.kind === "pull_request.closed" && LOGIN.test(p.login) ? (await gh.listOpenPrNumbers(p.login)).length
         : await gh.searchIssuesCount(`repo:${gh.repo} is:pr is:open author:${p.login}`);
       const open_prs_limit = p.throughput?.limits.open_prs;
       return typeof open_prs_limit === "number" ? { tier: p.tier, open_prs, open_prs_limit } : { tier: p.tier, open_prs };
