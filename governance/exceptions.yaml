@@ -53,3 +53,11 @@ exceptions:
     granted_by: "Rob1Ham"
     granted_at: "2026-12-12"
     expires: "2027-03-12"
+  - id: 368343367
+    login: "JoeSchmo-hub"
+    tier: T1
+    reason: "Below the account age requirement (account created 2026-12-12); granted by the owner on the request in the issue."
+    issue: 772
+    granted_by: "Rob1Ham"
+    granted_at: "2026-12-12"
+    expires: "2027-03-12"
