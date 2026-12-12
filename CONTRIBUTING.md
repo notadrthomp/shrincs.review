@@ -67,7 +67,9 @@ Amend and force-push your fork branch rather than adding commits.
 | Proposal | `p/<short-slug>` | `proposal: <summary>` |
 | Maintainer / platform | `m/<short-slug>` | free, prefixed with the area |
 
-IDs in branch, title and form must agree.
+IDs in branch, title and form must agree. The standing unsolicited-finding task has the literal ID
+`unsolicited-finding` in place of a `TASK-` ID: branch `t/unsolicited-finding/<lease-number>/<FND-id>`, trailer
+`Task: unsolicited-finding`.
 
 ## Forms
 

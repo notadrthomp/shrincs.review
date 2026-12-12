@@ -22,8 +22,14 @@ export interface BranchInfo {
 
 const SEQ = (p: string) => `${p}-\\d{6,}`;
 const LEASE = `(?:LSE-)?(\\d+)`;
+/**
+ * The standing unsolicited-finding task's ID is this literal, not a `TASK-` number (api/src/tasks.ts `UNSOLICITED`,
+ * the finding schema's `task:`). Its template names the branch `t/<TASK-id>/<lease-number>/<FND-id>` and the trailer
+ * `Task: <TASK-id>`, so a finding PR under such a lease uses the literal in both places (issue 767).
+ */
+export const UNSOLICITED_TASK = "unsolicited-finding";
 const BRANCHES: [BranchKind, RegExp][] = [
-  ["finding", new RegExp(`^t/(${SEQ("TASK")})/${LEASE}/(${SEQ("FND")})$`)],
+  ["finding", new RegExp(`^t/(${SEQ("TASK")}|${UNSOLICITED_TASK})/${LEASE}/(${SEQ("FND")})$`)],
   ["deliverable", new RegExp(`^t/(${SEQ("TASK")})/${LEASE}$`)],
   ["review", new RegExp(`^r/(${SEQ("REV")})$`)],
   ["withdrawal", new RegExp(`^w/(${SEQ("FND")})$`)],
@@ -34,6 +40,9 @@ const BRANCHES: [BranchKind, RegExp][] = [
 ];
 
 const leaseId = (n: string) => `LSE-${n.padStart(6, "0")}`;
+
+/** A `Task:` trailer value: a task ID, the unsolicited-finding task's literal ID, or `none`. */
+const TASK_TRAILER = new RegExp(`^(?:${SEQ("TASK")}|${UNSOLICITED_TASK}|none)$`);
 
 /** Parse a PR head branch per the §7.2 naming table. Undefined when it matches no row. */
 export function parseBranch(branch: string): BranchInfo | undefined {
@@ -86,7 +95,8 @@ export interface CommitInput {
 
 /**
  * REQ-541: exactly one commit whose message ends with `Agent: <tool>/<model>`, `Task: <TASK-id|none>` and
- * `Signed-off-by:` trailers. `Task` must name the branch's task on `t/` branches and be `none` on lease-free ones.
+ * `Signed-off-by:` trailers. `Task` must name the branch's task on `t/` branches (`unsolicited-finding` on a finding
+ * branch under that task) and be `none` on lease-free ones.
  */
 export function checkCommits(commits: CommitInput[], branch?: BranchInfo, opts: { leaseFreeGraphCuration?: boolean } = {}): Issue[] {
   const out: Issue[] = [];
@@ -102,8 +112,8 @@ export function checkCommits(commits: CommitInput[], branch?: BranchInfo, opts: 
     const agent = one("Agent");
     if (agent?.length !== 1 || !/^[^\s/]+\/\S+$/.test(agent[0] ?? "")) out.push(err(where, "pr.trailer-agent", "needs exactly one `Agent: <tool>/<model>` trailer"));
     const task = one("Task");
-    if (task?.length !== 1 || !/^(?:TASK-\d{6,}|none)$/.test(task[0] ?? "")) {
-      out.push(err(where, "pr.trailer-task", "needs exactly one `Task: <TASK-id | none>` trailer"));
+    if (task?.length !== 1 || !TASK_TRAILER.test(task[0] ?? "")) {
+      out.push(err(where, "pr.trailer-task", "needs exactly one `Task: <TASK-id | unsolicited-finding | none>` trailer"));
     } else if (branch) {
       const v = task[0];
       if (branch.task && v !== branch.task && !(v === "none" && opts.leaseFreeGraphCuration)) {
@@ -165,7 +175,7 @@ export function checkMainCommits(commits: CommitInput[]): Issue[] {
     const agent = t.get("agent");
     if (agent?.length !== 1 || !/^[^\s/]+\/\S+$/.test(agent[0] ?? "")) out.push(err(where, "main.trailer-agent", "needs exactly one `Agent: <tool>/<model>` trailer"));
     const task = t.get("task");
-    if (task?.length !== 1 || !/^(?:TASK-\d{6,}|none)$/.test(task[0] ?? "")) out.push(err(where, "main.trailer-task", "needs exactly one `Task: <TASK-id | none>` trailer"));
+    if (task?.length !== 1 || !TASK_TRAILER.test(task[0] ?? "")) out.push(err(where, "main.trailer-task", "needs exactly one `Task: <TASK-id | unsolicited-finding | none>` trailer"));
     const sob = t.get("signed-off-by");
     if (!sob?.length || !sob.every((s) => /^\S.* <[^<>\s@]+@[^<>\s]+>$/.test(s))) out.push(err(where, "main.trailer-dco", "needs a `Signed-off-by: Name <email>` trailer (DCO)"));
   });

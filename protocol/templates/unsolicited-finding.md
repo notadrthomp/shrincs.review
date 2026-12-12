@@ -49,6 +49,10 @@ Submit one out-of-band finding under a short lease.
 ## PR form: finding (one per PR)
 Title: `<FND-id> <type>: <claim summary, max 70 chars>` · Branch: `t/<TASK-id>/<lease-number>/<FND-id>`
 
+This task's ID is the literal `unsolicited-finding` (no `TASK-` number), and it stands for `<TASK-id>` everywhere:
+branch `t/unsolicited-finding/<lease-number>/<FND-id>`, commit trailer `Task: unsolicited-finding`, and
+`task: unsolicited-finding` in the finding front matter and the PR form.
+
 ### Finding
 - id: <FND-id reserved under this lease>
 - task: {{task_id}}
